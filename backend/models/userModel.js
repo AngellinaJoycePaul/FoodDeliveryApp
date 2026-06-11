@@ -22,6 +22,16 @@ const userSchema = new mongoose.Schema({
     minLength: [8, "Password must be at least 8 characters"],
     select: false,
   },
+  passwordConfirm: {
+    type: String,
+    required: [true, "Please confirm your password"],
+    validate: {
+      validator: function (el) {
+        return el === this.password;
+      },
+      message: "Passwords do not match",
+    },
+  },
   phoneNumber: {
     type: String,
     required: [true, "Please enter your phone number"],
@@ -44,6 +54,7 @@ const userSchema = new mongoose.Schema({
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
   this.password = await bcrypt.hash(this.password, 10);
+  this.passwordConfirm = undefined;
 });
 
 // Compare password

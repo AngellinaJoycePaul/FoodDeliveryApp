@@ -8,12 +8,13 @@ exports.signup = async (req, res, next) => {
   console.log("signup called");
   console.log("body:", req.body);
   try {
-    const { name, email, password, phoneNumber } = req.body;
+    const { name, email, password, passwordConfirm, phoneNumber } = req.body;
     console.log("creating user...");
     const user = await User.create({
       name,
       email,
       password,
+      passwordConfirm,
       phoneNumber,
     });
     console.log("user created:", user);
@@ -98,6 +99,7 @@ exports.updatePassword = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Old password is incorrect" });
     }
     user.password = req.body.newPassword;
+    user.passwordConfirm = req.body.newPassword;
     await user.save();
     sendToken(user, 200, res);
   } catch (error) {
