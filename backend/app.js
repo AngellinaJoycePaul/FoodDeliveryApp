@@ -13,6 +13,9 @@ app.use(cookieParser());
 const auth = require("./routes/auth");
 app.use("/api/v1/users", auth);
 
+const foodRoutes = require("./routes/foodRoutes");
+app.use("/api/v1", foodRoutes);
+
 app.get("/", (req, res) => {
   res.send("FoodDeliveryApp API is running...");
 });

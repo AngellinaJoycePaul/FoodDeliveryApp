@@ -1,10 +1,17 @@
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "../.env") });
+
 const Fooditem = require("../models/foodItem");
-const dotenv = require("dotenv");
 const connectDatabase = require("../config/db");
 
-const fooditems = require("../data/foodItem.json");
+const rawData = require("../data/foodItem.json");
 
-dotenv.config({ path: "backend/.env" });
+// Fix the _id format from { $oid: "..." } to just the string
+const fooditems = rawData.map((item) => ({
+  ...item,
+  _id: item._id.$oid,
+  createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+}));
 
 connectDatabase();
 
