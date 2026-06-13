@@ -16,6 +16,9 @@ app.use("/api/v1/users", auth);
 const foodRoutes = require("./routes/foodRoutes");
 app.use("/api/v1", foodRoutes);
 
+const restaurant = require("./routes/restaurant");
+app.use("/api/v1/eats/stores", restaurant);
+
 app.get("/", (req, res) => {
   res.send("FoodDeliveryApp API is running...");
 });

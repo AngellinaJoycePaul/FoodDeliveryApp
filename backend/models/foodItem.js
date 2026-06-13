@@ -1,35 +1,47 @@
 const mongoose = require("mongoose");
 
-const foodItemSchema = new mongoose.Schema({
+const foodSchema = new mongoose.Schema({
   name: {
     type: String,
-    required: [true, "Please enter food item name"],
+    required: [true, "Please enter foodItem name"],
     trim: true,
+    maxLength: [100, "FoodItem name cannot more than 100"],
   },
-  isVeg: {
-    type: Boolean,
-    required: [true, "Please specify if the item is veg or non-veg"],
+  price: {
+    type: Number,
+    required: [true, "Please enter price"],
+    default: 0.0,
   },
-  address: {
+  description: {
     type: String,
-    required: [true, "Please enter address"],
+    required: [true, "Please enter description"],
   },
   ratings: {
     type: Number,
     default: 0,
   },
+  images: [
+    {
+      public_id: { type: String, required: true },
+      url: { type: String, required: true },
+    },
+  ],
+  menu: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Menu",
+  },
+  stock: {
+    type: Number,
+    required: [true, "Please enter foodItem stock"],
+    default: 0,
+  },
+  restaurant: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Restaurant",
+  },
   numOfReviews: {
     type: Number,
     default: 0,
-  },
-  location: {
-    type: {
-      type: String,
-      default: "Point",
-    },
-    coordinates: {
-      type: [Number],
-    },
   },
   reviews: [
     {
@@ -38,16 +50,10 @@ const foodItemSchema = new mongoose.Schema({
       Comment: { type: String, required: true },
     },
   ],
-  images: [
-    {
-      public_id: { type: String, required: true },
-      url: { type: String, required: true },
-    },
-  ],
   createdAt: {
     type: Date,
     default: Date.now,
   },
 });
 
-module.exports = mongoose.model("FoodItem", foodItemSchema);
+module.exports = mongoose.model("FoodItem", foodSchema);

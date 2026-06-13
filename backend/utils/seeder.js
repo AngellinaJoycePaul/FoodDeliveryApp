@@ -1,26 +1,26 @@
 const path = require("path");
-require("dotenv").config({ path: path.join(__dirname, "../.env") });
+require("dotenv").config({ path: path.join(__dirname, "../config/config.env") });
 
-const Fooditem = require("../models/foodItem");
+const Restaurant = require("../models/restaurant");
 const connectDatabase = require("../config/db");
 
-const rawData = require("../data/foodItem.json");
-
-// Fix the _id format from { $oid: "..." } to just the string
-const fooditems = rawData.map((item) => ({
-  ...item,
-  _id: item._id.$oid,
-  createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
-}));
+const restaurants = require("../data/foodItem.json");
 
 connectDatabase();
 
-const seedFooditems = async () => {
+const seedRestaurants = async () => {
   try {
-    await Fooditem.deleteMany();
-    console.log("FoodItems are deleted");
-    await Fooditem.insertMany(fooditems);
-    console.log("All FoodItems are added.");
+    await Restaurant.deleteMany();
+    console.log("Restaurants are deleted");
+
+    const rawData = restaurants.map((item) => ({
+      ...item,
+      _id: item._id.$oid,
+      createdAt: item.createdAt ? new Date(item.createdAt) : new Date(),
+    }));
+
+    await Restaurant.insertMany(rawData);
+    console.log("All Restaurants are added.");
     process.exit();
   } catch (error) {
     console.log(error.message);
@@ -28,4 +28,4 @@ const seedFooditems = async () => {
   }
 };
 
-seedFooditems();
+seedRestaurants();
