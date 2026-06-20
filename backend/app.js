@@ -19,6 +19,9 @@ app.use("/api/v1", foodRoutes);
 const restaurant = require("./routes/restaurant");
 app.use("/api/v1/eats/stores", restaurant);
 
+const payment = require("./routes/payment");
+app.use("/api/v1", payment);
+
 app.get("/", (req, res) => {
   res.send("FoodDeliveryApp API is running...");
 });
