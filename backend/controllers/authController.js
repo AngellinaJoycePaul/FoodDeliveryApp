@@ -4,6 +4,8 @@ const catchAsyncErrors = require("../middlewares/catchAsyncErrors");
 const sendToken = require("../utils/sendToken");
 const cloudinary = require("../config/cloudinary");
 const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
+const { promisify } = require("util");
 
 // Signup
 exports.signup = catchAsyncErrors(async (req, res, next) => {
@@ -62,17 +64,45 @@ exports.login = catchAsyncErrors(async (req, res, next) => {
   sendToken(user, 200, res);
 });
 
-// Logout
-exports.logout = catchAsyncErrors(async (req, res, next) => {
-  res.cookie("token", null, {
-    expires: new Date(Date.now()),
-    httpOnly: true,
-  });
+// Protect Route
+exports.protect = catchAsyncErrors(async (req, res, next) => {
+  let token;
 
-  res.status(200).json({
-    success: true,
-    message: "Logged out successfully",
-  });
+  if (
+    req.headers.authorization &&
+    req.headers.authorization.startsWith("Bearer")
+  ) {
+    token = req.headers.authorization.split(" ")[1];
+  } else if (req.cookies.jwt) {
+    token = req.cookies.jwt;
+  } else if (req.cookies.token) {
+    token = req.cookies.token;
+  }
+
+  if (!token) {
+    return next(
+      new ErrorHandler("You are not logged in! Please log in to get access.", 401)
+    );
+  }
+
+  const decoded = await promisify(jwt.verify)(token, process.env.JWT_SECRET);
+
+  const currentUser = await User.findById(decoded.id);
+
+  if (!currentUser) {
+    return next(
+      new ErrorHandler("User no longer exists. Please login again.", 401)
+    );
+  }
+
+  if (currentUser.changedPasswordAfter(decoded.iat)) {
+    return next(
+      new ErrorHandler("User recently changed password! Please log in again.", 401)
+    );
+  }
+
+  req.user = currentUser;
+  next();
 });
 
 // Get User Profile
@@ -85,43 +115,61 @@ exports.getUserProfile = catchAsyncErrors(async (req, res, next) => {
   });
 });
 
+// Update Password
+exports.updatePassword = catchAsyncErrors(async (req, res, next) => {
+  const { oldPassword, newPassword, newPasswordConfirm } = req.body;
+
+  const user = await User.findById(req.user.id).select("+password");
+
+  const isMatched = await user.correctPassword(oldPassword, user.password);
+
+  if (!isMatched) {
+    return next(new ErrorHandler("Old password is incorrect", 400));
+  }
+
+  user.password = newPassword;
+  user.passwordConfirm = newPasswordConfirm;
+
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Password updated successfully",
+  });
+});
+
 // Update Profile
 exports.updateProfile = catchAsyncErrors(async (req, res, next) => {
   const newUserData = {
     name: req.body.name,
     email: req.body.email,
-    phoneNumber: req.body.phoneNumber,
   };
 
-  const user = await User.findByIdAndUpdate(req.user.id, newUserData, {
+  if (req.body.avatar !== "") {
+    const user = await User.findById(req.user.id);
+    const image_id = user.avatar.public_id;
+    await cloudinary.v2.uploader.destroy(image_id);
+
+    const result = await cloudinary.v2.uploader.upload(req.body.avatar, {
+      folder: "avatars",
+      width: 150,
+      crop: "scale",
+    });
+
+    newUserData.avatar = {
+      public_id: result.public_id,
+      url: result.secure_url,
+    };
+  }
+
+  await User.findByIdAndUpdate(req.user.id, newUserData, {
     new: true,
     runValidators: true,
   });
 
   res.status(200).json({
     success: true,
-    user,
   });
-});
-
-// Update Password
-exports.updatePassword = catchAsyncErrors(async (req, res, next) => {
-  const user = await User.findById(req.user.id).select("+password");
-
-  const isPasswordMatched = await user.correctPassword(
-    req.body.oldPassword,
-    user.password
-  );
-
-  if (!isPasswordMatched) {
-    return next(new ErrorHandler("Old password is incorrect", 400));
-  }
-
-  user.password = req.body.newPassword;
-  user.passwordConfirm = req.body.newPassword;
-  await user.save();
-
-  sendToken(user, 200, res);
 });
 
 // Forgot Password
@@ -129,7 +177,7 @@ exports.forgotPassword = catchAsyncErrors(async (req, res, next) => {
   const user = await User.findOne({ email: req.body.email });
 
   if (!user) {
-    return next(new ErrorHandler("User not found with this email", 404));
+    return next(new ErrorHandler("There is no user with email address.", 404));
   }
 
   const resetToken = user.createPasswordResetToken();
@@ -143,27 +191,39 @@ exports.forgotPassword = catchAsyncErrors(async (req, res, next) => {
 
 // Reset Password
 exports.resetPassword = catchAsyncErrors(async (req, res, next) => {
-  const resetPasswordToken = crypto
+  const hashedToken = crypto
     .createHash("sha256")
     .update(req.params.token)
     .digest("hex");
 
   const user = await User.findOne({
-    passwordResetToken: resetPasswordToken,
+    passwordResetToken: hashedToken,
     passwordResetExpires: { $gt: Date.now() },
   });
 
   if (!user) {
-    return next(
-      new ErrorHandler("Reset token is invalid or has expired", 400)
-    );
+    return next(new ErrorHandler("Token is invalid or has expired", 400));
   }
 
   user.password = req.body.password;
-  user.passwordConfirm = req.body.password;
+  user.passwordConfirm = req.body.passwordConfirm;
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
+
   await user.save();
 
   sendToken(user, 200, res);
+});
+
+// Logout
+exports.logout = catchAsyncErrors(async (req, res, next) => {
+  res.cookie("jwt", null, {
+    expires: new Date(Date.now()),
+    httpOnly: true,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Logged out",
+  });
 });

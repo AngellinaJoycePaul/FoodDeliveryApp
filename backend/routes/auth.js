@@ -1,24 +1,14 @@
 const express = require("express");
 const router = express.Router();
-const {
-  signup,
-  login,
-  logout,
-  getUserProfile,
-  updateProfile,
-  updatePassword,
-  forgotPassword,
-  resetPassword,
-} = require("../controllers/authController");
-const { protect } = require("../middlewares/auth");
+const authController = require("../controllers/authController");
 
-router.post("/signup", signup);
-router.post("/login", login);
-router.get("/logout", logout);
-router.post("/forgotPassword", forgotPassword);
-router.patch("/resetPassword/:token", resetPassword);
-router.get("/me", protect, getUserProfile);
-router.patch("/me/update", protect, updateProfile);
-router.patch("/password/update", protect, updatePassword);
+router.post("/signup", authController.signup);
+router.post("/login", authController.login);
+router.post("/forgetPassword", authController.forgotPassword);
+router.patch("/resetPassword/:token", authController.resetPassword);
+router.route("/logout").get(authController.logout);
+router.route("/me").get(authController.protect, authController.getUserProfile);
+router.route("/password/update").put(authController.protect, authController.updatePassword);
+router.route("/me/update").put(authController.protect, authController.updateProfile);
 
 module.exports = router;
